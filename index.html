@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>シンプルオセロ</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f3f6f8;
+      color: #222;
+      display: flex;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 720px;
+      background: #fff;
+      border-radius: 20px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
+      padding: 24px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      text-align: center;
+    }
+
+    .desc {
+      text-align: center;
+      color: #666;
+      margin-bottom: 20px;
+    }
+
+    .panel {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+      padding: 14px 16px;
+      background: #f7f9fb;
+      border-radius: 14px;
+    }
+
+    .status {
+      font-weight: 700;
+    }
+
+    .score {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: #e9eef3;
+      font-size: 14px;
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+    }
+
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 10px 14px;
+      cursor: pointer;
+      font-weight: 700;
+      background: #1f7a45;
+      color: white;
+    }
+
+    button:hover {
+      opacity: 0.9;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 6px;
+      background: #116b3a;
+      padding: 10px;
+      border-radius: 18px;
+    }
+
+    .cell {
+      aspect-ratio: 1 / 1;
+      border: none;
+      border-radius: 10px;
+      background: #1d8d4e;
+      position: relative;
+      min-height: 52px;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
+    }
+
+    .cell.valid::after {
+      content: "";
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.45);
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    .stone-image {
+      width: 80%;
+      height: 80%;
+      object-fit: contain;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    .message {
+      margin-top: 16px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: #f7f9fb;
+      color: #444;
+      min-height: 44px;
+    }
+
+    .login-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 1000;
+    }
+
+    .login-box {
+      width: 100%;
+      max-width: 420px;
+      background: #fff;
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18);
+    }
+
+    .login-box h2 {
+      margin: 0 0 10px;
+      font-size: 24px;
+      text-align: center;
+    }
+
+    .login-box p {
+      margin: 0 0 16px;
+      color: #666;
+      text-align: center;
+    }
+
+    .login-box input {
+      width: 100%;
+      padding: 14px 16px;
+      border: 1px solid #d7dde3;
+      border-radius: 12px;
+      font-size: 16px;
+      margin-bottom: 12px;
+    }
+
+    .login-box .login-button {
+      width: 100%;
+    }
+
+    .login-error {
+      color: #d93025;
+      font-size: 14px;
+      min-height: 20px;
+      margin-top: 10px;
+      text-align: center;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 600px) {
+      .app {
+        padding: 18px;
+      }
+
+      h1 {
+        font-size: 24px;
+      }
+
+      .cell {
+        min-height: 38px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="login-overlay" id="loginOverlay">
+    <div class="login-box">
+      <h2>パスワード入力</h2>
+      <p>正しいパスワードを入力するとオセロを開けます</p>
+      <input type="password" id="passwordInput" placeholder="パスワードを入力" />
+      <button class="login-button" id="loginBtn">開く</button>
+      <div class="login-error" id="loginError"></div>
+    </div>
+  </div>
+
+  <div class="app hidden" id="gameApp">
+    <h1>シンプルオセロ</h1>
+    <p class="desc">2人で遊べる簡単なオセロです</p>
+
+    <div class="panel">
+      <div class="status" id="status">黒の番です</div>
+
+      <div class="score">
+        <div class="badge">黒: <span id="blackCount">2</span></div>
+        <div class="badge">白: <span id="whiteCount">2</span></div>
+      </div>
+
+      <div class="controls">
+        <button id="resetBtn">リセット</button>
+      </div>
+    </div>
+
+    <div class="board" id="board"></div>
+    <div class="message" id="message">置ける場所をクリックしてください。</div>
+  </div>
+
+  <script>
+    const APP_PASSWORD = "ゆきオセロ";
+
+    const loginOverlay = document.getElementById("loginOverlay");
+    const gameApp = document.getElementById("gameApp");
+    const passwordInput = document.getElementById("passwordInput");
+    const loginBtn = document.getElementById("loginBtn");
+    const loginError = document.getElementById("loginError");
+
+    const SIZE = 8;
+    const EMPTY = 0;
+    const BLACK = 1;
+    const WHITE = 2;
+
+    const directions = [
+      [-1, -1], [-1, 0], [-1, 1],
+      [0, -1],           [0, 1],
+      [1, -1],  [1, 0],  [1, 1]
+    ];
+
+    let board = [];
+    let currentPlayer = BLACK;
+    let gameOver = false;
+
+    const boardEl = document.getElementById("board");
+    const statusEl = document.getElementById("status");
+    const messageEl = document.getElementById("message");
+    const blackCountEl = document.getElementById("blackCount");
+    const whiteCountEl = document.getElementById("whiteCount");
+    const resetBtn = document.getElementById("resetBtn");
+
+    function unlockGame() {
+      const entered = passwordInput.value;
+
+      if (entered === APP_PASSWORD) {
+        loginOverlay.classList.add("hidden");
+        gameApp.classList.remove("hidden");
+        loginError.textContent = "";
+        initBoard();
+      } else {
+        loginError.textContent = "パスワードが違います。";
+        passwordInput.value = "";
+      }
+    }
+
+    loginBtn.addEventListener("click", unlockGame);
+
+    passwordInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        unlockGame();
+      }
+    });
+
+    function initBoard() {
+      board = Array.from({ length: SIZE }, () => Array(SIZE).fill(EMPTY));
+
+      board[3][3] = WHITE;
+      board[3][4] = BLACK;
+      board[4][3] = BLACK;
+      board[4][4] = WHITE;
+
+      currentPlayer = BLACK;
+      gameOver = false;
+
+      render();
+      setMessage("置ける場所をクリックしてください。");
+    }
+
+    function inBounds(r, c) {
+      return r >= 0 && r < SIZE && c >= 0 && c < SIZE;
+    }
+
+    function getOpponent(player) {
+      return player === BLACK ? WHITE : BLACK;
+    }
+
+    function getFlips(r, c, player) {
+      if (board[r][c] !== EMPTY) return [];
+
+      const opponent = getOpponent(player);
+      const allFlips = [];
+
+      for (const [dr, dc] of directions) {
+        let nr = r + dr;
+        let nc = c + dc;
+        const line = [];
+
+        while (inBounds(nr, nc) && board[nr][nc] === opponent) {
+          line.push([nr, nc]);
+          nr += dr;
+          nc += dc;
+        }
+
+        if (line.length > 0 && inBounds(nr, nc) && board[nr][nc] === player) {
+          allFlips.push(...line);
+        }
+      }
+
+      return allFlips;
+    }
+
+    function getValidMoves(player) {
+      const moves = [];
+
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          if (getFlips(r, c, player).length > 0) {
+            moves.push([r, c]);
+          }
+        }
+      }
+
+      return moves;
+    }
+
+    function placeStone(r, c) {
+      if (gameOver) return;
+
+      const flips = getFlips(r, c, currentPlayer);
+
+      if (flips.length === 0) {
+        setMessage("そこには置けません。光っている場所を選んでください。");
+        return;
+      }
+
+      board[r][c] = currentPlayer;
+
+      flips.forEach(([fr, fc]) => {
+        board[fr][fc] = currentPlayer;
+      });
+
+      const nextPlayer = getOpponent(currentPlayer);
+      const nextMoves = getValidMoves(nextPlayer);
+      const currentMoves = getValidMoves(currentPlayer);
+
+      if (nextMoves.length > 0) {
+        currentPlayer = nextPlayer;
+        setMessage(`${playerName(nextPlayer)}の番です。`);
+      } else if (currentMoves.length > 0) {
+        setMessage(`${playerName(nextPlayer)}は置ける場所がないためパスです。もう一度${playerName(currentPlayer)}の番です。`);
+      } else {
+        finishGame();
+      }
+
+      render();
+    }
+
+    function playerName(player) {
+      return player === BLACK ? "黒" : "白";
+    }
+
+    function setMessage(text) {
+      messageEl.textContent = text;
+    }
+
+    function countStones() {
+      let black = 0;
+      let white = 0;
+
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          if (board[r][c] === BLACK) black++;
+          if (board[r][c] === WHITE) white++;
+        }
+      }
+
+      return { black, white };
+    }
+
+    function finishGame() {
+      gameOver = true;
+      const { black, white } = countStones();
+
+      if (black > white) {
+        setMessage(`ゲーム終了。黒の勝ちです！ (${black} - ${white})`);
+      } else if (white > black) {
+        setMessage(`ゲーム終了。白の勝ちです！ (${white} - ${black})`);
+      } else {
+        setMessage(`ゲーム終了。引き分けです！ (${black} - ${white})`);
+      }
+    }
+
+    function render() {
+      boardEl.innerHTML = "";
+
+      const validMoves = gameOver ? [] : getValidMoves(currentPlayer);
+      const validSet = new Set(validMoves.map(([r, c]) => `${r}-${c}`));
+
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          const cell = document.createElement("button");
+          cell.className = "cell";
+
+          if (validSet.has(`${r}-${c}`)) {
+            cell.classList.add("valid");
+          }
+
+          cell.addEventListener("click", () => placeStone(r, c));
+
+          if (board[r][c] !== EMPTY) {
+            const stone = document.createElement("img");
+            stone.className = "stone-image";
+            stone.src = board[r][c] === BLACK ? "./black.png" : "./white.png";
+            stone.alt = board[r][c] === BLACK ? "黒の石" : "白の石";
+            cell.appendChild(stone);
+          }
+
+          boardEl.appendChild(cell);
+        }
+      }
+
+      const { black, white } = countStones();
+      blackCountEl.textContent = black;
+      whiteCountEl.textContent = white;
+      statusEl.textContent = gameOver ? "ゲーム終了" : `${playerName(currentPlayer)}の番です`;
+    }
+
+    resetBtn.addEventListener("click", initBoard);
+  </script>
+</body>
+</html>
